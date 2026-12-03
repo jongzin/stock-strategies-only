@@ -22,6 +22,8 @@ def read_watchlist() -> list[dict]:
     sh = get_gsheet()
     ws = sh.worksheet("Watchlist")
     rows = ws.get_all_records()
+    for r in rows:
+        r["name"] = str(r.get("name", "")).replace("*", "").replace("_", " ").strip()
     enabled = [
         r for r in rows
         if str(r.get("enabled", "")).upper() in ("TRUE", "1", "YES")
