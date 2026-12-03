@@ -8,16 +8,38 @@ import requests
 from .config import CONFIG, TELEGRAM_API
 
 
+def _split_message(text: str, limit: int = 3800) -> list[str]:
+    """依行切成多段，每段不超過 Telegram 上限（4096 字）"""
+    parts, cur = [], ""
+    for line in text.split("\n"):
+        while len(line) > limit:
+            if cur:
+                parts.append(cur); cur = ""
+            parts.append(line[:limit]); line = line[limit:]
+        if len(cur) + len(line) + 1 > limit:
+            parts.append(cur); cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        parts.append(cur)
+    return parts
+
+
 def send_telegram(text: str):
     url = TELEGRAM_API.format(token=os.environ["TELEGRAM_BOT_TOKEN"])
-    payload = {
-        "chat_id": os.environ["TELEGRAM_CHAT_ID"],
-        "text": text,
-        "parse_mode": "Markdown",
-    }
-    r = requests.post(url, json=payload, timeout=10)
-    if not r.ok:
-        print(f"Telegram 送失敗: {r.text}", file=sys.stderr)
+    for chunk in _split_message(text):
+        payload = {
+            "chat_id": os.environ["TELEGRAM_CHAT_ID"],
+            "text": chunk,
+            "parse_mode": "Markdown",
+        }
+        r = requests.post(url, json=payload, timeout=10)
+        if not r.ok and "parse entities" in r.text:
+            # Markdown 格式出錯時，改用純文字重送，確保訊息一定送達
+            payload.pop("parse_mode")
+            r = requests.post(url, json=payload, timeout=10)
+        if not r.ok:
+            print(f"Telegram 送失敗: {r.text}", file=sys.stderr)
 
 
 def _trend_emoji(chg: float) -> str:
