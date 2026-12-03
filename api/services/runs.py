@@ -12,6 +12,23 @@ from stock_strategies.market import apply_market_filter, get_market_state
 from stock_strategies.sheet import read_watchlist
 
 
+def _to_native(obj):
+    """把 numpy / pandas 型別轉成一般 Python 型別，讓 FastAPI 能輸出 JSON。"""
+    if isinstance(obj, dict):
+        return {str(k): _to_native(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set)):
+        return [_to_native(v) for v in obj]
+    if hasattr(obj, "tolist") and not isinstance(obj, (str, bytes)):
+        return _to_native(obj.tolist())
+    if hasattr(obj, "item") and type(obj).__module__.startswith("numpy"):
+        return obj.item()
+    if hasattr(obj, "isoformat"):
+        return obj.isoformat()
+    if isinstance(obj, float) and obj != obj:
+        return None
+    return obj
+
+
 def screen(strategy, limit=None, *, progress=None, cancel=None, delay=0.4):
     cancel = cancel or threading.Event()
     report = progress or (lambda **state: None)
@@ -49,7 +66,7 @@ def screen(strategy, limit=None, *, progress=None, cancel=None, delay=0.4):
     downgraded = apply_market_filter(results, market) if market_enabled else 0
     order = {"BUY": 0, "WATCH": 1, "SKIP": 2, "ERROR": 3}
     results.sort(key=lambda row: (order.get(row.get("action"), 4), -(row.get("signal_score") or 0)))
-    return {
+    return _to_native({
         "strategy": {"id": strategy["id"], "name": strategy["name"]},
         "market": market,
         "downgraded": downgraded,
@@ -58,7 +75,7 @@ def screen(strategy, limit=None, *, progress=None, cancel=None, delay=0.4):
             for action in order
         }},
         "results": results,
-    }
+    })
 
 
 class RunBusy(RuntimeError):
