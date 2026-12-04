@@ -19,6 +19,9 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     rsv = (df["close"] - low_min) / (high_max - low_min) * 100
     df["k"] = rsv.ewm(com=2).mean()
     df["d"] = df["k"].ewm(com=2).mean()
+    # K > D 已連續幾天（1 = 今天剛黃金交叉）
+    kd_up = (df["k"] > df["d"]).fillna(False)
+    df["kd_cross_days"] = kd_up.astype(int).groupby((~kd_up).cumsum()).cumsum()
 
     ema12 = df["close"].ewm(span=12, adjust=False).mean()
     ema26 = df["close"].ewm(span=26, adjust=False).mean()
@@ -73,7 +76,8 @@ def tech_score_at(row: pd.Series, params: dict | None = None) -> dict:
     if use_kd and pd.notna(row["k"]) and pd.notna(row["d"]):
         if row["k"] > row["d"] and row["k"] < 80:
             score += max_per
-            signals.append("KD黃金交叉")
+            n = row.get("kd_cross_days") if hasattr(row, "get") else None
+            signals.append(f"KD黃金交叉({int(n)})" if n is not None and pd.notna(n) and n > 0 else "KD黃金交叉")
         elif row["k"] > row["d"]:
             score += max_per * 0.4
 
