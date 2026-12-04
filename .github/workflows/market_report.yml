@@ -1,0 +1,27 @@
+name: Daily Market Report
+
+on:
+  schedule:
+    # 台灣時間 18:10 = UTC 10:10（FinMind 加權指數約 17:30 更新）
+    - cron: "10 10 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  market-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: uv sync
+      - name: Send market report
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: uv run python market_report.py --wait
