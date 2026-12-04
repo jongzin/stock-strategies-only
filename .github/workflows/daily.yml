@@ -2,14 +2,14 @@ name: V3 Daily Signal
 
 on:
   schedule:
-    # Taiwan time 14:30 = UTC 06:30, after market close.
-    - cron: "30 6 * * 1-5"
+    # Taiwan time 18:30 = UTC 10:30, after FinMind daily price update (~17:30).
+    - cron: "30 10 * * 1-5"
   workflow_dispatch:
 
 jobs:
   run-signal:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
